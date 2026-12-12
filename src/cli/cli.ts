@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
+import 'reflect-metadata';
 import chalk from 'chalk';
 
+import { createApplicationContainer } from '../app/application.container.js';
 import { printHelp } from './commands/help.js';
 import { printVersion } from './commands/version.js';
-import { importOffers } from './commands/import.js';
+import { ImportCommand } from './commands/import.js';
 import { generateOffers } from '../offers/generate-offers.js';
 
 const run = async (): Promise<void> => {
@@ -22,13 +24,14 @@ const run = async (): Promise<void> => {
         break;
 
       case '--import': {
-        const [filePath] = args;
+        const [filePath, uri] = args;
 
-        if (!filePath || args.length !== 1) {
-          throw new Error('Укажите путь к TSV-файлу: --import <path>');
+        if (!filePath || !uri || args.length !== 2) {
+          throw new Error('Использование: --import <path> <mongodb-uri>');
         }
 
-        await importOffers(filePath);
+        const container = createApplicationContainer(false);
+        await container.get(ImportCommand).execute(filePath, uri);
         break;
       }
 

@@ -1,7 +1,12 @@
-import { createReadStream } from 'node:fs';
+import type { ReadStream } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
-import { resolve } from 'node:path';
 import chalk from 'chalk';
+import { inject, injectable } from 'inversify';
+import { CITY_COORDINATES } from '../../const.js';
+import { OfferRepository } from '../../offers/offer.service.js';
+import { MongoDatabase } from '../../shared/database/mongo-database.js';
+import { UserRepository } from '../../users/user.service.js';
 
 import type {
   Amenity,
@@ -33,12 +38,12 @@ const parseNumber = (value: string): number => {
   return result;
 };
 
-const parseOffer = (line: string, lineNumber: number): MockOffer => {
+const parseOffer = (line: string): MockOffer => {
   const columns = line.split('\t');
 
   if (columns.length !== 21) {
     throw new Error(
-      `Строка ${lineNumber}: ожидалось 21 поле, получено ${columns.length}`
+      `ожидалось 21 поле, получено ${columns.length}`
     );
   }
 
@@ -70,16 +75,18 @@ const parseOffer = (line: string, lineNumber: number): MockOffer => {
   const amenityList = amenities.split(',') as Amenity[];
 
   if (imageList.length !== 6) {
-    throw new Error(`Строка ${lineNumber}: должно быть ровно 6 изображений`);
+    throw new Error('Должно быть ровно 6 изображений');
   }
 
-  const latitudeValue = parseNumber(latitude);
-  const longitudeValue = parseNumber(longitude);
+  const cityName = city as CityName;
+  if (!Object.hasOwn(CITY_COORDINATES, cityName)) {
+    throw new Error(`Неизвестный город: ${city}`);
+  }
 
   const date = new Date(publicationDate);
 
   if (Number.isNaN(date.getTime())) {
-    throw new Error(`Строка ${lineNumber}: некорректная дата`);
+    throw new Error('Некорректная дата');
   }
 
   return {
@@ -87,11 +94,8 @@ const parseOffer = (line: string, lineNumber: number): MockOffer => {
     description,
     publicationDate: date,
     city: {
-      name: city as CityName,
-      location:  {
-        latitude: latitudeValue,
-        longitude: longitudeValue
-      }
+      name: cityName,
+      location: CITY_COORDINATES[cityName]
     },
     previewImage,
     images: imageList as MockOffer['images'],
@@ -117,56 +121,51 @@ const parseOffer = (line: string, lineNumber: number): MockOffer => {
   };
 };
 
-export const importOffers = async (filePath: string): Promise<void> => {
-  const absolutePath = resolve(process.cwd(), filePath);
-  const fileStream = createReadStream(absolutePath, {
-    encoding: 'utf-8'
-  });
+@injectable()
+export class ImportCommand {
+  constructor(
+    @inject(MongoDatabase) private readonly database: MongoDatabase,
+    @inject(UserRepository) private readonly users: UserRepository,
+    @inject(OfferRepository) private readonly offers: OfferRepository,
+  ) {}
 
-  const lineReader = createInterface({
-    input: fileStream,
-    crlfDelay: Infinity
-  });
+  public async execute(filePath: string, uri: string): Promise<void> {
+    const file = await open(filePath, 'r');
 
-  let lineNumber = 0;
-  let importedCount = 0;
+    try {
+      await this.database.connect(uri);
+      const importedCount = await this.importLines(file.createReadStream({ encoding: 'utf8' }));
+      console.log(chalk.bold.green(`Импортировано предложений: ${importedCount}`));
+    } finally {
+      await Promise.all([file.close(), this.database.disconnect()]);
+    }
+  }
 
-  try {
-    for await (const line of lineReader) {
-      lineNumber += 1;
+  private async importLines(fileStream: ReadStream): Promise<number> {
+    const lineReader = createInterface({ input: fileStream, crlfDelay: Infinity });
+    let lineNumber = 0;
+    let importedCount = 0;
 
-      if (!line.trim()) {
-        continue;
-      }
-
-      const offer = parseOffer(line, lineNumber);
-
-      // Не выводим пароль пользователя в консоль.
-      console.log(chalk.green(`Предложение ${importedCount + 1}:`));
-      console.log({
-        ...offer,
-        author: {
-          name: offer.author.name,
-          email: offer.author.email,
-          avatarUrl: offer.author.avatarUrl,
-          type: offer.author.type
+    try {
+      for await (const line of lineReader) {
+        lineNumber += 1;
+        if (!line.trim()) {
+          continue;
         }
-      });
 
-      importedCount += 1;
+        const { author, ...offer } = parseOffer(line);
+        const user = await this.users.findOrCreate(author);
+        await this.offers.create({ ...offer, authorId: user._id });
+        importedCount += 1;
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Ошибка импорта на строке ${lineNumber}. Сохранено предложений: ${importedCount}. ${message}`, { cause: error });
+    } finally {
+      lineReader.close();
+      fileStream.destroy();
     }
 
-    console.log();
-    console.log(chalk.bold.green(`Импортировано предложений: ${importedCount}`));
-  } catch (error) {
-    console.error(
-      chalk.red(
-        `Ошибка импорта на строке ${lineNumber}: ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      )
-    );
-
-    throw error;
+    return importedCount;
   }
-};
+}

@@ -103,3 +103,14 @@ npm run mock:server
 ```bash
 npm run cli -- --generate 100 mocks/test-data.tsv http://localhost:3000/offers
 ```
+
+### Импорт предложений в MongoDB
+
+```bash
+docker compose up -d
+npm run cli -- --import mocks/test-data.tsv 'mongodb://admin:test@127.0.0.1:27017/six-cities?authSource=admin'
+```
+
+Импорт сохраняет авторов в коллекцию `users`, а предложения — в `offers`. Авторы с одинаковым email используются повторно. Каждый запуск добавляет предложения заново. Если при чтении строки возникает ошибка, уже сохранённые предложения остаются в базе.
+
+Данные можно посмотреть в [mongo-express](http://127.0.0.1:8081/). Для входа в веб-интерфейс используются `admin` и `pass`.
