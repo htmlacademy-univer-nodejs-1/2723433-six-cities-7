@@ -3,9 +3,11 @@ import { StatusCodes } from 'http-status-codes';
 import { inject, injectable } from 'inversify';
 import { Types } from 'mongoose';
 import { offerSummaries } from '../offers/offer.http-dto.js';
+import { OfferRepository } from '../offers/offer.service.js';
 import { Controller } from '../shared/http/controller.js';
 import { HttpError } from '../shared/http/http-error.js';
-import { validateOfferId } from '../shared/http/offer-id.js';
+import { LoadDocument } from '../shared/http/load-document.js';
+import { validateOfferId } from '../shared/http/validate-object-id.js';
 import { SessionAuth } from '../shared/http/session-auth.js';
 import { FavoriteService } from './favorite.service.js';
 
@@ -14,11 +16,13 @@ export class FavoriteController extends Controller {
   constructor(
     @inject(FavoriteService) private readonly favorites: FavoriteService,
     @inject(SessionAuth) private readonly auth: SessionAuth,
+    @inject(OfferRepository) offers: OfferRepository,
   ) {
     super('/favorites');
+    const offer = new LoadDocument('offerId', offers.findStoredById.bind(offers), 'Предложение не найдено.');
     this.register({ method: 'get', path: '/', handler: this.index.bind(this) });
-    this.register({ method: 'put', path: '/:offerId', middleware: [validateOfferId], handler: this.create.bind(this) });
-    this.register({ method: 'delete', path: '/:offerId', middleware: [validateOfferId], handler: this.delete.bind(this) });
+    this.register({ method: 'put', path: '/:offerId', middleware: [validateOfferId, offer], handler: this.create.bind(this) });
+    this.register({ method: 'delete', path: '/:offerId', middleware: [validateOfferId, offer], handler: this.delete.bind(this) });
   }
 
   private async index(request: Request, response: Response): Promise<void> {

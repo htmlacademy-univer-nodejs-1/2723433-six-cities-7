@@ -3,9 +3,11 @@ import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { inject, injectable } from 'inversify';
 import { Types } from 'mongoose';
+import { OfferRepository } from '../offers/offer.service.js';
 import { Controller } from '../shared/http/controller.js';
 import { HttpError } from '../shared/http/http-error.js';
-import { validateOfferId } from '../shared/http/offer-id.js';
+import { LoadDocument } from '../shared/http/load-document.js';
+import { validateOfferId } from '../shared/http/validate-object-id.js';
 import { SessionAuth } from '../shared/http/session-auth.js';
 import { ValidateBody } from '../shared/http/validate-body.js';
 import type { UserDocument } from '../users/user.model.js';
@@ -30,20 +32,18 @@ export class CommentController extends Controller {
     @inject(CommentRepository) private readonly comments: CommentRepository,
     @inject(UserRepository) private readonly users: UserRepository,
     @inject(SessionAuth) private readonly auth: SessionAuth,
+    @inject(OfferRepository) offers: OfferRepository,
   ) {
     super('/offers');
     const path = '/:offerId/comments';
-    this.register({ method: 'get', path, middleware: [validateOfferId], handler: this.index.bind(this) });
-    this.register({ method: 'post', path, middleware: [validateOfferId, new ValidateBody(CommentBody)], handler: this.create.bind(this) });
+    const offer = new LoadDocument('offerId', offers.findStoredById.bind(offers), 'Предложение не найдено.');
+    this.register({ method: 'get', path, middleware: [validateOfferId, offer], handler: this.index.bind(this) });
+    this.register({ method: 'post', path, middleware: [validateOfferId, new ValidateBody(CommentBody), offer], handler: this.create.bind(this) });
   }
 
   private async index(request: Request, response: Response): Promise<void> {
     await this.auth.optionalUser(request);
     const comments = await this.comments.findByOfferId(new Types.ObjectId(request.params.offerId));
-    if (!comments) {
-      throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено.');
-    }
-
     const authors = await this.users.findByIds(comments.map(({ authorId }) => authorId));
     const authorsById = new Map(authors.map((author) => [author.id, author]));
     this.ok(response, comments.map((comment) => this.serialize(comment, authorsById.get(comment.authorId.toHexString()))));

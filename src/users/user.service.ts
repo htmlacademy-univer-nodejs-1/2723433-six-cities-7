@@ -1,7 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { inject, injectable } from 'inversify';
 import type { Types } from 'mongoose';
-import type { CreateUserDto, LoginDto } from './user.dto.js';
+import type { CreateUserDto, LoginDto, UpdateAvatarDto } from './user.dto.js';
 import { UserModel, type createUserModel, type UserDocument } from './user.model.js';
 
 type Model = ReturnType<typeof createUserModel>;
@@ -16,6 +16,7 @@ export interface UserRepository {
   create(user: CreateUserDto): Promise<UserDocument>;
   findOrCreate(user: CreateUserDto): Promise<UserDocument>;
   findGuest(): Promise<UserDocument>;
+  updateAvatar(id: string, dto: UpdateAvatarDto): Promise<UserDocument | null>;
 }
 
 @injectable()
@@ -28,6 +29,10 @@ export class UserService implements UserRepository {
 
   public findByIds(ids: Types.ObjectId[]) {
     return this.model.find({ _id: { $in: ids } }).exec();
+  }
+
+  public updateAvatar(id: string, { avatarUrl }: UpdateAvatarDto) {
+    return this.model.findByIdAndUpdate(id, { $set: { avatarUrl } }, { new: true }).exec();
   }
 
   public findByEmail(email: string) {

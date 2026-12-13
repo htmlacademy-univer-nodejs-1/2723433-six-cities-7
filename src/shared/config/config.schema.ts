@@ -4,6 +4,7 @@ export interface Environment {
   port: string;
   dbHost: string;
   dbUri: string;
+  uploadDirectory: string;
   salt: string;
 }
 
@@ -31,6 +32,16 @@ export const configSchema: Schema<Environment> = {
     default: '',
     env: 'DB_URI',
     sensitive: true,
+  },
+  uploadDirectory: {
+    doc: 'Каталог для пользовательских файлов',
+    format: (value: string) => {
+      if (!value.trim()) {
+        throw new Error('UPLOAD_DIRECTORY должен быть непустым путём');
+      }
+    },
+    default: 'uploads',
+    env: 'UPLOAD_DIRECTORY',
   },
   salt: {
     doc: 'Соль для хеширования',

@@ -10,6 +10,7 @@ export const OfferRepository = Symbol('OfferRepository');
 
 export interface OfferRepository {
   findById(id: string, viewerId?: Types.ObjectId): Promise<OfferDocument | null>;
+  findStoredById(id: string): Promise<OfferDocument | null>;
   find(limit?: number, viewerId?: Types.ObjectId): Promise<OfferDocument[]>;
   findPremium(city: CityName, viewerId?: Types.ObjectId): Promise<OfferDocument[]>;
   findFavorites(userId: Types.ObjectId): Promise<OfferDocument[]>;
@@ -33,6 +34,10 @@ export class OfferService implements OfferRepository {
 
     const [offer] = await this.read({ _id: new Types.ObjectId(id) }, viewerId, 1);
     return offer ?? null;
+  }
+
+  public findStoredById(id: string) {
+    return this.model.findById(id).exec();
   }
 
   public find(limit = 60, viewerId?: Types.ObjectId) {

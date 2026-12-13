@@ -413,6 +413,77 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /users/{userId}/avatar:
+    post:
+      tags:
+        - Пользователи
+      operationId: uploadAvatar
+      summary: Загрузка аватара
+      description: >-
+        Сохраняет аватар пользователя и возвращает путь к изображению. Запрос с токеном
+        позволяет менять только свой аватар. На учебном этапе допускается запрос без токена.
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: Изображение JPEG или PNG размером до 2 МБ.
+            encoding:
+              avatar:
+                contentType: image/jpeg, image/png
+      responses:
+        '201':
+          description: Аватар сохранён.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [avatarUrl]
+                properties:
+                  avatarUrl:
+                    type: string
+                    example: /avatars/V1StGXR8_Z5jdHi6B-myT.jpg
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Пользователь не найден.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Размер аватара превышает 2 МБ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Ожидается multipart/form-data и аватар в формате JPEG или PNG.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /users/logout:
     post:
       tags:

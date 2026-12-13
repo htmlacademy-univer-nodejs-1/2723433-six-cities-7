@@ -7,7 +7,7 @@ import { CommentModel, type CommentDocument, type createCommentModel } from './c
 export const CommentRepository = Symbol('CommentRepository');
 
 export interface CommentRepository {
-  findByOfferId(offerId: Types.ObjectId): Promise<CommentDocument[] | null>;
+  findByOfferId(offerId: Types.ObjectId): Promise<CommentDocument[]>;
   create(dto: CreateCommentDto): Promise<CommentDocument | null>;
 }
 
@@ -18,11 +18,7 @@ export class CommentService implements CommentRepository {
     @inject(OfferModel) private readonly offers: ReturnType<typeof createOfferModel>,
   ) {}
 
-  public async findByOfferId(offerId: Types.ObjectId) {
-    if (!await this.offers.exists({ _id: offerId })) {
-      return null;
-    }
-
+  public findByOfferId(offerId: Types.ObjectId) {
     return this.comments.find({ offerId }).sort({ createdAt: -1, _id: -1 }).limit(50).exec();
   }
 

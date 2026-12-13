@@ -13,7 +13,6 @@ import type { HttpController } from '../shared/http/controller.js';
 import { ExceptionFilter } from '../shared/http/exception-filter.js';
 import { HttpError } from '../shared/http/http-error.js';
 import { PinoLogger } from '../shared/logger/pino.logger.js';
-import { AVATAR_DIRECTORY } from '../users/avatar-upload.js';
 import { UserController } from '../users/user.controller.js';
 
 @injectable()
@@ -72,7 +71,7 @@ export class Application {
     this.express.disable('x-powered-by');
     this.express.use(express.json());
     this.express.use('/img', express.static(resolve('markup', 'img')));
-    this.express.use('/avatars', express.static(AVATAR_DIRECTORY, {
+    this.express.use('/avatars', express.static(this.config.avatarDirectory, {
       setHeaders: (response) => response.setHeader('X-Content-Type-Options', 'nosniff'),
     }));
   }

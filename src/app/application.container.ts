@@ -19,6 +19,7 @@ import { SessionAuth } from '../shared/http/session-auth.js';
 import { PrettyLogs, PinoLogger } from '../shared/logger/pino.logger.js';
 import { UserModel, createUserModel } from '../users/user.model.js';
 import { UserController } from '../users/user.controller.js';
+import { AvatarUpload } from '../users/avatar-upload.js';
 import { UserRepository, UserService } from '../users/user.service.js';
 import { Application } from './application.js';
 
@@ -51,6 +52,7 @@ export function createApplicationContainer(pretty: boolean): Container {
   container.bind(CommentController).toSelf();
   container.bind(FavoriteController).toSelf();
   container.bind(UserController).toSelf();
+  container.bind(AvatarUpload).toSelf();
   container.bind(ImportCommand).toSelf();
 
   return container;

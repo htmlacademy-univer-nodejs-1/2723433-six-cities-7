@@ -1,49 +1,67 @@
-import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import type { NextFunction, Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
+import { inject, injectable } from 'inversify';
+import { extension } from 'mime-types';
 import multer from 'multer';
+import { nanoid } from 'nanoid';
+import { Config } from '../shared/config/config.js';
 import { HttpError } from '../shared/http/http-error.js';
 import type { Middleware } from '../shared/http/middleware.js';
 
-export const AVATAR_DIRECTORY = resolve('uploads', 'avatars');
 const parseUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 4, fieldSize: 4096 },
 }).single('avatar');
 
-export const avatarUpload: Middleware = { execute(request, response, next) {
-  if (!request.is('multipart/form-data')) {
-    next(new HttpError(StatusCodes.UNSUPPORTED_MEDIA_TYPE, 'Ожидается multipart/form-data.'));
-    return;
+@injectable()
+export class AvatarUpload {
+  constructor(@inject(Config) private readonly config: Config) {}
+
+  public middleware(required: boolean): Middleware {
+    return { execute: (request, response, next) => this.parse(request, response, next, required) };
   }
 
-  parseUpload(request, response, (error: unknown) => {
-    if (!error) {
-      next();
-      return;
-    }
-    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-      next(new HttpError(StatusCodes.REQUEST_TOO_LONG, 'Размер аватара превышает 2 МБ.'));
-      return;
-    }
-    next(new HttpError(StatusCodes.BAD_REQUEST, 'Некорректная форма регистрации.'));
-  });
-} };
-
-export async function saveAvatar(file: Express.Multer.File): Promise<string> {
-  const isJpeg = file.mimetype === 'image/jpeg' && file.buffer.subarray(0, 3).toString('hex') === 'ffd8ff';
-  const isPng = file.mimetype === 'image/png' && file.buffer.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
-  if (!isJpeg && !isPng) {
-    throw new HttpError(StatusCodes.UNSUPPORTED_MEDIA_TYPE, 'Аватар должен быть изображением JPEG или PNG.');
+  public async save(file: Express.Multer.File): Promise<string> {
+    await mkdir(this.config.avatarDirectory, { recursive: true });
+    await writeFile(join(this.config.avatarDirectory, file.filename), file.buffer, { flag: 'wx' });
+    return `/avatars/${file.filename}`;
   }
 
-  const name = `${randomUUID()}.${isJpeg ? 'jpg' : 'png'}`;
-  await mkdir(AVATAR_DIRECTORY, { recursive: true });
-  await writeFile(join(AVATAR_DIRECTORY, name), file.buffer, { flag: 'wx' });
-  return name;
-}
+  public remove(file: Express.Multer.File): Promise<void> {
+    return unlink(join(this.config.avatarDirectory, file.filename));
+  }
 
-export function removeAvatar(name: string): Promise<void> {
-  return unlink(join(AVATAR_DIRECTORY, name));
+  private async parse(request: Request, response: Response, next: NextFunction, required: boolean): Promise<void> {
+    if (!request.is('multipart/form-data')) {
+      throw new HttpError(StatusCodes.UNSUPPORTED_MEDIA_TYPE, 'Ожидается multipart/form-data.');
+    }
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        parseUpload(request, response, (error: unknown) => error ? reject(error) : resolve());
+      });
+    } catch (error) {
+      if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+        throw new HttpError(StatusCodes.REQUEST_TOO_LONG, 'Размер аватара превышает 2 МБ.');
+      }
+      throw new HttpError(StatusCodes.BAD_REQUEST, 'Некорректная форма загрузки.');
+    }
+
+    const file = request.file;
+    if (file) {
+      const isJpeg = file.mimetype === 'image/jpeg' && file.buffer.subarray(0, 3).toString('hex') === 'ffd8ff';
+      const isPng = file.mimetype === 'image/png' && file.buffer.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
+      const suffix = extension(file.mimetype);
+      if ((!isJpeg && !isPng) || !suffix) {
+        throw new HttpError(StatusCodes.UNSUPPORTED_MEDIA_TYPE, 'Аватар должен быть изображением JPEG или PNG.');
+      }
+      file.filename = `${nanoid()}.${suffix}`;
+    } else if (required) {
+      throw new HttpError(StatusCodes.BAD_REQUEST, 'Передайте файл в поле avatar.');
+    }
+
+    next();
+  }
 }

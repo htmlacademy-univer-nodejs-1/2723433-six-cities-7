@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import convict, { type Config as ConvictConfig } from 'convict';
 import validatorFormats from 'convict-format-with-validator';
 import dotenv from 'dotenv';
@@ -31,5 +32,9 @@ export class Config {
 
   public get salt(): string {
     return this.settings.get('salt');
+  }
+
+  public get avatarDirectory(): string {
+    return resolve(this.settings.get('uploadDirectory'), 'avatars');
   }
 }
