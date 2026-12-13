@@ -1,8 +1,14 @@
 import { Container } from 'inversify';
 import { createConnection, type Connection } from 'mongoose';
 import { ImportCommand } from '../cli/commands/import.js';
+import { CommentModel, createCommentModel } from '../comments/comment.model.js';
+import { CommentRepository, CommentService } from '../comments/comment.service.js';
+import { FavoriteModel, createFavoriteModel } from '../favorites/favorite.model.js';
+import { FavoriteService } from '../favorites/favorite.service.js';
 import { OfferModel, createOfferModel } from '../offers/offer.model.js';
 import { OfferRepository, OfferService } from '../offers/offer.service.js';
+import { SessionModel, createSessionModel } from '../sessions/session.model.js';
+import { SessionService } from '../sessions/session.service.js';
 import { Config } from '../shared/config/config.js';
 import { MongoConnection, MongoDatabase } from '../shared/database/mongo-database.js';
 import { PrettyLogs, PinoLogger } from '../shared/logger/pino.logger.js';
@@ -22,8 +28,17 @@ export function createApplicationContainer(pretty: boolean): Container {
     createUserModel(dependencies.get<Connection>(MongoConnection)));
   container.bind(OfferModel).toDynamicValue(({ container: dependencies }) =>
     createOfferModel(dependencies.get<Connection>(MongoConnection)));
+  container.bind(CommentModel).toDynamicValue(({ container: dependencies }) =>
+    createCommentModel(dependencies.get<Connection>(MongoConnection)));
+  container.bind(FavoriteModel).toDynamicValue(({ container: dependencies }) =>
+    createFavoriteModel(dependencies.get<Connection>(MongoConnection)));
+  container.bind(SessionModel).toDynamicValue(({ container: dependencies }) =>
+    createSessionModel(dependencies.get<Connection>(MongoConnection)));
   container.bind<UserRepository>(UserRepository).to(UserService);
   container.bind<OfferRepository>(OfferRepository).to(OfferService);
+  container.bind<CommentRepository>(CommentRepository).to(CommentService);
+  container.bind(FavoriteService).toSelf();
+  container.bind(SessionService).toSelf();
   container.bind(ImportCommand).toSelf();
 
   return container;

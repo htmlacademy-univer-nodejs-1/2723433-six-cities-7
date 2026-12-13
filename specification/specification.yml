@@ -556,6 +556,9 @@ components:
         - $ref: '#/components/schemas/OfferWriteFields'
         - type: object
           minProperties: 1
+          not:
+            required:
+              - rating
     OfferSummary:
       type: object
       required:
@@ -827,7 +830,9 @@ components:
       minimum: 1
       maximum: 5
       multipleOf: 0.1
-      description: Рейтинг от 1 до 5 с точностью до одного знака после запятой.
+      description: >-
+        Рейтинг от 1 до 5 с точностью до одного знака после запятой. После первого
+        комментария возвращается средняя оценка по всем комментариям предложения.
     CommentText:
       type: string
       minLength: 5

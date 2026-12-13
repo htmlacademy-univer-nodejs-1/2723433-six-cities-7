@@ -1,6 +1,6 @@
-import { randomBytes, scrypt } from 'node:crypto';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { inject, injectable } from 'inversify';
-import type { MockUser } from '../types/mock.js';
+import type { CreateUserDto, LoginDto } from './user.dto.js';
 import { UserModel, type createUserModel, type UserDocument } from './user.model.js';
 
 type Model = ReturnType<typeof createUserModel>;
@@ -9,8 +9,9 @@ export const UserRepository = Symbol('UserRepository');
 export interface UserRepository {
   findById(id: string): Promise<UserDocument | null>;
   findByEmail(email: string): Promise<UserDocument | null>;
-  create(user: MockUser): Promise<UserDocument>;
-  findOrCreate(user: MockUser): Promise<UserDocument>;
+  verifyCredentials(dto: LoginDto): Promise<UserDocument | null>;
+  create(user: CreateUserDto): Promise<UserDocument>;
+  findOrCreate(user: CreateUserDto): Promise<UserDocument>;
 }
 
 @injectable()
@@ -25,11 +26,11 @@ export class UserService implements UserRepository {
     return this.model.findOne({ email: email.trim().toLowerCase() }).exec();
   }
 
-  public async create(user: MockUser) {
+  public async create(user: CreateUserDto) {
     return this.model.create(await this.prepareUser(user));
   }
 
-  public async findOrCreate(user: MockUser) {
+  public async findOrCreate(user: CreateUserDto) {
     const existingUser = await this.findByEmail(user.email);
     if (existingUser) {
       return existingUser;
@@ -51,9 +52,31 @@ export class UserService implements UserRepository {
     return savedUser;
   }
 
-  private async prepareUser({ password, ...user }: MockUser) {
+  public async verifyCredentials({ email, password }: LoginDto) {
+    const user = await this.model.findOne({ email: email.trim().toLowerCase() })
+      .select('+passwordHash')
+      .exec();
+    const [algorithm, salt, hash] = user?.passwordHash?.split(':') ?? [];
+    if (!user || algorithm !== 'scrypt' || !salt || !/^[a-f\d]{128}$/i.test(hash ?? '')) {
+      return null;
+    }
+
+    const key = await this.deriveKey(password, salt);
+    return timingSafeEqual(key, Buffer.from(hash, 'hex')) ? this.findById(user.id) : null;
+  }
+
+  private async prepareUser({ password, ...user }: CreateUserDto) {
     const salt = randomBytes(16).toString('hex');
-    const key = await new Promise<Buffer>((resolve, reject) => {
+    const key = await this.deriveKey(password, salt);
+    return {
+      ...user,
+      email: user.email.trim().toLowerCase(),
+      passwordHash: `scrypt:${salt}:${key.toString('hex')}`,
+    };
+  }
+
+  private deriveKey(password: string, salt: string): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
       scrypt(password, salt, 64, (error, result) => {
         if (error) {
           reject(error);
@@ -62,10 +85,5 @@ export class UserService implements UserRepository {
         resolve(result);
       });
     });
-    return {
-      ...user,
-      email: user.email.trim().toLowerCase(),
-      passwordHash: `scrypt:${salt}:${key.toString('hex')}`,
-    };
   }
 }
