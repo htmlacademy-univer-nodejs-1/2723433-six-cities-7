@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { RequestHandler } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import multer from 'multer';
 import { HttpError } from '../shared/http/http-error.js';
+import type { Middleware } from '../shared/http/middleware.js';
 
 export const AVATAR_DIRECTORY = resolve('uploads', 'avatars');
 const parseUpload = multer({
@@ -12,7 +12,7 @@ const parseUpload = multer({
   limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 4, fieldSize: 4096 },
 }).single('avatar');
 
-export const avatarUpload: RequestHandler = (request, response, next) => {
+export const avatarUpload: Middleware = { execute(request, response, next) {
   if (!request.is('multipart/form-data')) {
     next(new HttpError(StatusCodes.UNSUPPORTED_MEDIA_TYPE, 'Ожидается multipart/form-data.'));
     return;
@@ -29,7 +29,7 @@ export const avatarUpload: RequestHandler = (request, response, next) => {
     }
     next(new HttpError(StatusCodes.BAD_REQUEST, 'Некорректная форма регистрации.'));
   });
-};
+} };
 
 export async function saveAvatar(file: Express.Multer.File): Promise<string> {
   const isJpeg = file.mimetype === 'image/jpeg' && file.buffer.subarray(0, 3).toString('hex') === 'ffd8ff';

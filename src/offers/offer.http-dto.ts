@@ -1,26 +1,9 @@
 import { Expose, plainToInstance } from 'class-transformer';
-import type { City, CityName, Location } from '../types/city.js';
+import type { City, Location } from '../types/city.js';
 import type { Amenity, Offer, OfferType } from '../types/offer.js';
 import { PublicUserResponse } from '../users/user.response.js';
 import type { OfferDocument } from './offer.model.js';
 import type { UserDocument } from '../users/user.model.js';
-
-export class OfferBody {
-  @Expose() public title!: string;
-  @Expose() public description!: string;
-  @Expose() public publicationDate!: string;
-  @Expose() public city!: CityName;
-  @Expose() public previewImage!: string;
-  @Expose() public images!: Offer['images'];
-  @Expose() public isPremium!: boolean;
-  @Expose({ groups: ['create'] }) public rating!: number;
-  @Expose() public type!: OfferType;
-  @Expose() public rooms!: number;
-  @Expose() public guests!: number;
-  @Expose() public price!: number;
-  @Expose() public amenities!: Amenity[];
-  @Expose() public location!: Location;
-}
 
 class OfferSummaryResponse {
   @Expose() public id!: string;

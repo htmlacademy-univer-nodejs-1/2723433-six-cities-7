@@ -1,17 +1,21 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { inject, injectable } from 'inversify';
+import type { Types } from 'mongoose';
 import type { CreateUserDto, LoginDto } from './user.dto.js';
 import { UserModel, type createUserModel, type UserDocument } from './user.model.js';
 
 type Model = ReturnType<typeof createUserModel>;
 export const UserRepository = Symbol('UserRepository');
+export const GUEST_EMAIL = 'guest@six-cities.invalid';
 
 export interface UserRepository {
   findById(id: string): Promise<UserDocument | null>;
+  findByIds(ids: Types.ObjectId[]): Promise<UserDocument[]>;
   findByEmail(email: string): Promise<UserDocument | null>;
   verifyCredentials(dto: LoginDto): Promise<UserDocument | null>;
   create(user: CreateUserDto): Promise<UserDocument>;
   findOrCreate(user: CreateUserDto): Promise<UserDocument>;
+  findGuest(): Promise<UserDocument>;
 }
 
 @injectable()
@@ -20,6 +24,10 @@ export class UserService implements UserRepository {
 
   public findById(id: string) {
     return this.model.findById(id).exec();
+  }
+
+  public findByIds(ids: Types.ObjectId[]) {
+    return this.model.find({ _id: { $in: ids } }).exec();
   }
 
   public findByEmail(email: string) {
@@ -54,6 +62,10 @@ export class UserService implements UserRepository {
   }
 
   public async verifyCredentials({ email, password }: LoginDto) {
+    if (email.trim().toLowerCase() === GUEST_EMAIL) {
+      return null;
+    }
+
     const user = await this.model.findOne({ email: email.trim().toLowerCase() })
       .select('+passwordHash')
       .exec();
@@ -64,6 +76,15 @@ export class UserService implements UserRepository {
 
     const key = await this.deriveKey(password, salt);
     return timingSafeEqual(key, Buffer.from(hash, 'hex')) ? this.findById(user.id) : null;
+  }
+
+  public findGuest(): Promise<UserDocument> {
+    return this.findOrCreate({
+      name: 'Гость',
+      email: GUEST_EMAIL,
+      password: randomBytes(32).toString('hex'),
+      type: 'regular',
+    });
   }
 
   private async prepareUser({ password, ...user }: CreateUserDto) {

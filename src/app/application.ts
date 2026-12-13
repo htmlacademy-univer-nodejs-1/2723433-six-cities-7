@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import express from 'express';
+import { CommentController } from '../comments/comment.controller.js';
 import { StatusCodes } from 'http-status-codes';
 import { inject, injectable } from 'inversify';
 import { FavoriteController } from '../favorites/favorite.controller.js';
@@ -27,10 +28,11 @@ export class Application {
     @inject(MongoDatabase) private readonly database: MongoDatabase,
     @inject(ExceptionFilter) private readonly exceptions: ExceptionFilter,
     @inject(OfferController) offers: OfferController,
+    @inject(CommentController) comments: CommentController,
     @inject(FavoriteController) favorites: FavoriteController,
     @inject(UserController) users: UserController,
   ) {
-    this.controllers = [offers, favorites, users];
+    this.controllers = [offers, comments, favorites, users];
   }
 
   public async init(): Promise<void> {

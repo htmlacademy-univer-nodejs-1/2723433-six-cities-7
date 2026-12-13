@@ -1,12 +1,13 @@
 import { Router, type RequestHandler, type Response } from 'express';
 import asyncHandler from 'express-async-handler';
 import { StatusCodes } from 'http-status-codes';
+import type { Middleware } from './middleware.js';
 
 export interface Route {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete';
   path: string;
   handler: RequestHandler;
-  middleware?: RequestHandler[];
+  middleware?: Middleware[];
 }
 
 export interface HttpController {
@@ -20,7 +21,7 @@ export abstract class Controller implements HttpController {
   constructor(public readonly path: string) {}
 
   protected register({ method, path, handler, middleware = [] }: Route): void {
-    this.router[method](path, ...middleware, asyncHandler(handler));
+    this.router[method](path, ...middleware.map((item) => asyncHandler(item.execute.bind(item))), asyncHandler(handler));
   }
 
   protected ok(response: Response, body: unknown): void {

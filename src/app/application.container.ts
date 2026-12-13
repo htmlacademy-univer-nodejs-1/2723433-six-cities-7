@@ -1,6 +1,7 @@
 import { Container } from 'inversify';
 import { createConnection, type Connection } from 'mongoose';
 import { ImportCommand } from '../cli/commands/import.js';
+import { CommentController } from '../comments/comment.controller.js';
 import { CommentModel, createCommentModel } from '../comments/comment.model.js';
 import { CommentRepository, CommentService } from '../comments/comment.service.js';
 import { FavoriteModel, createFavoriteModel } from '../favorites/favorite.model.js';
@@ -47,6 +48,7 @@ export function createApplicationContainer(pretty: boolean): Container {
   container.bind(SessionAuth).toSelf();
   container.bind(ExceptionFilter).toSelf();
   container.bind(OfferController).toSelf();
+  container.bind(CommentController).toSelf();
   container.bind(FavoriteController).toSelf();
   container.bind(UserController).toSelf();
   container.bind(ImportCommand).toSelf();

@@ -5,10 +5,11 @@ import { SessionService } from '../sessions/session.service.js';
 import { Controller } from '../shared/http/controller.js';
 import { HttpError } from '../shared/http/http-error.js';
 import { SessionAuth } from '../shared/http/session-auth.js';
+import { ValidateBody } from '../shared/http/validate-body.js';
 import { avatarUpload, removeAvatar, saveAvatar } from './avatar-upload.js';
-import type { CreateUserDto, LoginDto } from './user.dto.js';
+import { LoginBody, RegisterBody } from './user.request.js';
 import { currentUser } from './user.response.js';
-import { UserRepository } from './user.service.js';
+import { GUEST_EMAIL, UserRepository } from './user.service.js';
 
 @injectable()
 export class UserController extends Controller {
@@ -18,19 +19,15 @@ export class UserController extends Controller {
     @inject(SessionAuth) private readonly auth: SessionAuth,
   ) {
     super('/users');
-    this.register({ method: 'post', path: '/register', middleware: [avatarUpload], handler: this.registerUser.bind(this) });
-    this.register({ method: 'post', path: '/login', handler: this.login.bind(this) });
-    this.register({ method: 'get', path: '/login', handler: this.profile.bind(this) });
+    this.register({ method: 'post', path: '/register', middleware: [avatarUpload, new ValidateBody(RegisterBody)], handler: this.create.bind(this) });
+    this.register({ method: 'post', path: '/login', middleware: [new ValidateBody(LoginBody)], handler: this.login.bind(this) });
+    this.register({ method: 'get', path: '/login', handler: this.show.bind(this) });
     this.register({ method: 'post', path: '/logout', handler: this.logout.bind(this) });
   }
 
-  private async registerUser(request: Request, response: Response): Promise<void> {
-    if (await this.auth.optionalUser(request)) {
-      throw new HttpError(StatusCodes.FORBIDDEN, 'Регистрация доступна только гостям.');
-    }
-
-    const { name, email, password, type } = request.body as CreateUserDto;
-    if (await this.users.findByEmail(email)) {
+  private async create(request: Request, response: Response): Promise<void> {
+    const { name, email, password, type } = request.body as RegisterBody;
+    if (email.toLowerCase() === GUEST_EMAIL || await this.users.findByEmail(email)) {
       throw new HttpError(StatusCodes.CONFLICT, 'Пользователь с таким email уже существует.');
     }
 
@@ -51,7 +48,7 @@ export class UserController extends Controller {
   }
 
   private async login(request: Request, response: Response): Promise<void> {
-    const { email, password } = request.body as LoginDto;
+    const { email, password } = request.body as LoginBody;
     const session = await this.sessions.login({ email, password });
     if (!session) {
       throw new HttpError(StatusCodes.UNAUTHORIZED, 'Неверный email или пароль.');
@@ -59,12 +56,12 @@ export class UserController extends Controller {
     this.ok(response, { token: session.token, user: currentUser(session.user) });
   }
 
-  private async profile(request: Request, response: Response): Promise<void> {
-    this.ok(response, currentUser(await this.auth.requireUser(request)));
+  private async show(request: Request, response: Response): Promise<void> {
+    this.ok(response, currentUser(await this.auth.currentUser(request)));
   }
 
   private async logout(request: Request, response: Response): Promise<void> {
-    if (!await this.sessions.logout(this.auth.token(request))) {
+    if (request.get('authorization') !== undefined && !await this.sessions.logout(this.auth.token(request))) {
       throw new HttpError(StatusCodes.UNAUTHORIZED, 'Сессия недействительна.');
     }
     this.noContent(response);

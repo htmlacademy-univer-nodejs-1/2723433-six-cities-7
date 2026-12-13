@@ -2,7 +2,10 @@ openapi: 3.0.3
 info:
   title: Шесть городов
   version: 1.0.0
-  description: REST API сервиса предложений по аренде жилья в шести городах.
+  description: >-
+    REST API сервиса предложений по аренде жилья в шести городах.
+    На этапе разработки запросы без токена используют общую гостевую учётную запись
+    для авторства и избранного. С токеном используется профиль соответствующей сессии.
 servers:
   - url: http://localhost:4000
     description: Локальный сервер
@@ -53,9 +56,10 @@ paths:
       operationId: createOffer
       summary: Создание предложения
       description: >-
-        Клиент передаёт дату публикации и рейтинг. Автор определяется по токену.
+        Клиент передаёт дату публикации и рейтинг. Автор определяется по токену или используется гостевой профиль.
         Счётчик комментариев и принадлежность к избранному определяются сервером.
       security:
+        - {}
         - BearerAuth: []
       requestBody:
         required: true
@@ -141,8 +145,9 @@ paths:
         - Предложения
       operationId: updateOffer
       summary: Изменение предложения
-      description: Автор может обновить одно или несколько полей своего предложения.
+      description: Запрос с токеном может обновить только своё предложение. На учебном этапе также допускается запрос без токена.
       security:
+        - {}
         - BearerAuth: []
       requestBody:
         required: true
@@ -172,8 +177,9 @@ paths:
         - Предложения
       operationId: deleteOffer
       summary: Удаление предложения
-      description: Автор может удалить своё предложение вместе с комментариями и отметками избранного.
+      description: Удаляет предложение вместе с комментариями и отметками избранного. С токеном удалять можно только своё предложение.
       security:
+        - {}
         - BearerAuth: []
       responses:
         '204':
@@ -223,8 +229,9 @@ paths:
         - Комментарии
       operationId: createComment
       summary: Добавление комментария
-      description: Пользователь передаёт текст и оценку. Автор и дата определяются сервером.
+      description: Клиент передаёт текст и оценку. Сервер устанавливает дату и определяет автора по токену или гостевому профилю.
       security:
+        - {}
         - BearerAuth: []
       requestBody:
         required: true
@@ -255,6 +262,7 @@ paths:
       summary: Список избранного
       description: Все избранные предложения текущего пользователя, начиная с самого нового по дате публикации.
       security:
+        - {}
         - BearerAuth: []
       responses:
         '200':
@@ -279,6 +287,7 @@ paths:
       summary: Добавление в избранное
       description: Помечает предложение как избранное для текущего пользователя. Повторный запрос сохраняет отметку.
       security:
+        - {}
         - BearerAuth: []
       responses:
         '204':
@@ -298,6 +307,7 @@ paths:
       summary: Удаление из избранного
       description: Снимает отметку избранного для текущего пользователя.
       security:
+        - {}
         - BearerAuth: []
       responses:
         '204':
@@ -316,10 +326,8 @@ paths:
         - Пользователи
       operationId: registerUser
       summary: Регистрация
-      description: Гость может зарегистрироваться с уникальным email.
-      security:
-        - {}
-        - BearerAuth: []
+      description: Регистрация пользователя с уникальным email.
+      security: []
       requestBody:
         required: true
         content:
@@ -338,10 +346,6 @@ paths:
                 $ref: '#/components/schemas/CurrentUser'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '409':
           description: Пользователь с этим email уже существует.
           content:
@@ -394,8 +398,9 @@ paths:
         - Пользователи
       operationId: getCurrentUser
       summary: Проверка авторизации
-      description: Возвращает профиль пользователя, которому принадлежит токен.
+      description: Возвращает профиль пользователя по токену, а без токена — гостевой профиль.
       security:
+        - {}
         - BearerAuth: []
       responses:
         '200':
@@ -414,8 +419,9 @@ paths:
         - Пользователи
       operationId: logout
       summary: Выход из приложения
-      description: Завершает текущую сессию и отзывает её токен.
+      description: Завершает текущую сессию и отзывает её токен. Запрос без токена возвращает 204.
       security:
+        - {}
         - BearerAuth: []
       responses:
         '204':
@@ -598,7 +604,7 @@ components:
           type: boolean
         isFavorite:
           type: boolean
-          description: Признак избранного для текущего пользователя. Для гостя всегда false.
+          description: Признак избранного для текущего пользователя. Для гостей используется общий список избранного.
         rating:
           $ref: '#/components/schemas/OfferRating'
         type:

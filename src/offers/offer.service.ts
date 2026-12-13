@@ -14,7 +14,7 @@ export interface OfferRepository {
   findPremium(city: CityName, viewerId?: Types.ObjectId): Promise<OfferDocument[]>;
   findFavorites(userId: Types.ObjectId): Promise<OfferDocument[]>;
   create(dto: CreateOfferDto): Promise<OfferDocument>;
-  update(id: Types.ObjectId, authorId: Types.ObjectId, dto: UpdateOfferDto): Promise<OfferDocument | null>;
+  update(id: Types.ObjectId, authorId: Types.ObjectId, dto: UpdateOfferDto, viewerId?: Types.ObjectId): Promise<OfferDocument | null>;
   delete(id: Types.ObjectId, authorId: Types.ObjectId): Promise<boolean>;
 }
 
@@ -51,9 +51,9 @@ export class OfferService implements OfferRepository {
     return this.model.create({ ...dto, isFavorite: false });
   }
 
-  public async update(id: Types.ObjectId, authorId: Types.ObjectId, dto: UpdateOfferDto) {
+  public async update(id: Types.ObjectId, authorId: Types.ObjectId, dto: UpdateOfferDto, viewerId?: Types.ObjectId) {
     const offer = await this.model.findOneAndUpdate({ _id: id, authorId }, { $set: dto }, { new: true }).exec();
-    return offer ? this.findById(offer.id, authorId) : null;
+    return offer ? this.findById(offer.id, viewerId) : null;
   }
 
   public async delete(id: Types.ObjectId, authorId: Types.ObjectId): Promise<boolean> {
