@@ -2,41 +2,57 @@ import type { Request } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { inject, injectable } from 'inversify';
 import { SessionService } from '../../sessions/session.service.js';
-import { GUEST_EMAIL, UserRepository } from '../../users/user.service.js';
+import type { UserDocument } from '../../users/user.model.js';
 import { HttpError } from './http-error.js';
+import type { Middleware } from './middleware.js';
 
 @injectable()
 export class SessionAuth {
-  constructor(
-    @inject(SessionService) private readonly sessions: SessionService,
-    @inject(UserRepository) private readonly users: UserRepository,
-  ) {}
+  private readonly authorized = new WeakMap<Request, { token: string; user: UserDocument }>();
 
-  public token(request: Request): string {
-    const match = /^Bearer ([^\s]+)$/i.exec(request.get('authorization') ?? '');
+  constructor(@inject(SessionService) private readonly sessions: SessionService) {}
+
+  public protect(...validation: Middleware[]): Middleware[] {
+    return [
+      { execute: (request, _response, next) => {
+        this.readToken(request);
+        next();
+      } },
+      ...validation,
+      { execute: async (request, _response, next) => {
+        const token = this.readToken(request);
+        const user = await this.findUser(token);
+        this.authorized.set(request, { token, user });
+        next();
+      } },
+    ];
+  }
+
+  public current(request: Request): { token: string; user: UserDocument } {
+    const session = this.authorized.get(request);
+    if (!session) {
+      throw new Error('Middleware авторизации не выполнена.');
+    }
+    return session;
+  }
+
+  public async optionalUser(request: Request): Promise<UserDocument | null> {
+    return request.get('authorization') === undefined ? null : this.findUser(this.readToken(request));
+  }
+
+  private readToken(request: Request): string {
+    const match = /^Bearer ([a-zA-Z0-9_-]{43})$/i.exec(request.get('authorization') ?? '');
     if (!match) {
       throw new HttpError(StatusCodes.UNAUTHORIZED, 'Необходим действительный токен.');
     }
     return match[1];
   }
 
-  public async requireUser(request: Request) {
-    const user = await this.sessions.findUser(this.token(request));
+  private async findUser(token: string): Promise<UserDocument> {
+    const user = await this.sessions.findUser(token);
     if (!user) {
       throw new HttpError(StatusCodes.UNAUTHORIZED, 'Сессия недействительна.');
     }
     return user;
-  }
-
-  public async optionalUser(request: Request) {
-    return request.get('authorization') === undefined ? null : this.requireUser(request);
-  }
-
-  public async currentUser(request: Request) {
-    return await this.optionalUser(request) ?? this.users.findGuest();
-  }
-
-  public async viewer(request: Request) {
-    return await this.optionalUser(request) ?? this.users.findByEmail(GUEST_EMAIL);
   }
 }

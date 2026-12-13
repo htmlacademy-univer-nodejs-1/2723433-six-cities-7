@@ -31,6 +31,9 @@ export class ExceptionFilter {
       return;
     }
 
+    if (failure.status === StatusCodes.UNAUTHORIZED) {
+      response.setHeader('WWW-Authenticate', 'Bearer');
+    }
     response.status(failure.status).json({ message: failure.message });
   };
 

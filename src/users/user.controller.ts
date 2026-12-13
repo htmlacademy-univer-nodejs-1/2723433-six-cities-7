@@ -4,20 +4,15 @@ import { inject, injectable } from 'inversify';
 import { SessionService } from '../sessions/session.service.js';
 import { Controller } from '../shared/http/controller.js';
 import { HttpError } from '../shared/http/http-error.js';
-import { LoadDocument } from '../shared/http/load-document.js';
 import { SessionAuth } from '../shared/http/session-auth.js';
 import { ValidateBody } from '../shared/http/validate-body.js';
-import { ValidateObjectId } from '../shared/http/validate-object-id.js';
 import { AvatarUpload } from './avatar-upload.js';
-import type { UserDocument } from './user.model.js';
 import { LoginBody, RegisterBody } from './user.request.js';
 import { currentUser } from './user.response.js';
 import { GUEST_EMAIL, UserRepository } from './user.service.js';
 
 @injectable()
 export class UserController extends Controller {
-  private readonly userDocument: LoadDocument<UserDocument>;
-
   constructor(
     @inject(UserRepository) private readonly users: UserRepository,
     @inject(SessionService) private readonly sessions: SessionService,
@@ -25,20 +20,23 @@ export class UserController extends Controller {
     @inject(AvatarUpload) private readonly avatars: AvatarUpload,
   ) {
     super('/users');
-    this.userDocument = new LoadDocument('userId', this.users.findById.bind(this.users), 'Пользователь не найден.');
     this.register({ method: 'post', path: '/register', middleware: [this.avatars.middleware(false), new ValidateBody(RegisterBody)], handler: this.create.bind(this) });
     this.register({ method: 'post', path: '/login', middleware: [new ValidateBody(LoginBody)], handler: this.login.bind(this) });
-    this.register({ method: 'get', path: '/login', handler: this.show.bind(this) });
-    this.register({ method: 'post', path: '/logout', handler: this.logout.bind(this) });
+    this.register({ method: 'get', path: '/login', middleware: this.auth.protect(), handler: this.show.bind(this) });
+    this.register({ method: 'post', path: '/logout', middleware: this.auth.protect(), handler: this.logout.bind(this) });
     this.register({
       method: 'post',
-      path: '/:userId/avatar',
-      middleware: [new ValidateObjectId('userId'), this.avatars.middleware(true), this.userDocument],
+      path: '/avatar',
+      middleware: this.auth.protect(this.avatars.middleware(true)),
       handler: this.uploadAvatar.bind(this),
     });
   }
 
   private async create(request: Request, response: Response): Promise<void> {
+    if (await this.auth.optionalUser(request)) {
+      throw new HttpError(StatusCodes.FORBIDDEN, 'Регистрация доступна только анонимным клиентам.');
+    }
+
     const { name, email, password, type } = request.body as RegisterBody;
     if (email.toLowerCase() === GUEST_EMAIL || await this.users.findByEmail(email)) {
       throw new HttpError(StatusCodes.CONFLICT, 'Пользователь с таким email уже существует.');
@@ -61,11 +59,7 @@ export class UserController extends Controller {
   }
 
   private async uploadAvatar(request: Request, response: Response): Promise<void> {
-    const user = this.userDocument.document(response);
-    const actor = await this.auth.optionalUser(request);
-    if (actor && actor.id !== user.id) {
-      throw new HttpError(StatusCodes.FORBIDDEN, 'Можно менять только свой аватар.');
-    }
+    const { user } = this.auth.current(request);
 
     const file = request.file;
     if (!file) {
@@ -93,12 +87,12 @@ export class UserController extends Controller {
     this.ok(response, { token: session.token, user: currentUser(session.user) });
   }
 
-  private async show(request: Request, response: Response): Promise<void> {
-    this.ok(response, currentUser(await this.auth.currentUser(request)));
+  private show(request: Request, response: Response): void {
+    this.ok(response, currentUser(this.auth.current(request).user));
   }
 
   private async logout(request: Request, response: Response): Promise<void> {
-    if (request.get('authorization') !== undefined && !await this.sessions.logout(this.auth.token(request))) {
+    if (!await this.sessions.logout(this.auth.current(request).token)) {
       throw new HttpError(StatusCodes.UNAUTHORIZED, 'Сессия недействительна.');
     }
     this.noContent(response);

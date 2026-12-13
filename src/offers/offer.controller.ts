@@ -28,19 +28,19 @@ export class OfferController extends Controller {
     super('/offers');
     this.storedOffer = new LoadDocument('offerId', this.offers.findStoredById.bind(this.offers), 'Предложение не найдено.');
     this.detailedOffer = new LoadDocument('offerId', async (id, request) => {
-      const viewer = await this.auth.viewer(request);
+      const viewer = await this.auth.optionalUser(request);
       return this.offers.findById(id, viewer?._id);
     }, 'Предложение не найдено.');
     this.register({ method: 'get', path: '/', handler: this.index.bind(this) });
     this.register({ method: 'get', path: '/premium', handler: this.premium.bind(this) });
     this.register({ method: 'get', path: '/:offerId', middleware: [validateOfferId, this.detailedOffer], handler: this.show.bind(this) });
-    this.register({ method: 'post', path: '/', middleware: [new ValidateBody(OfferBody, ['create'])], handler: this.create.bind(this) });
-    this.register({ method: 'patch', path: '/:offerId', middleware: [validateOfferId, new ValidateBody(OfferBody, ['update']), this.storedOffer], handler: this.update.bind(this) });
-    this.register({ method: 'delete', path: '/:offerId', middleware: [validateOfferId, this.storedOffer], handler: this.delete.bind(this) });
+    this.register({ method: 'post', path: '/', middleware: this.auth.protect(new ValidateBody(OfferBody, ['create'])), handler: this.create.bind(this) });
+    this.register({ method: 'patch', path: '/:offerId', middleware: [...this.auth.protect(validateOfferId, new ValidateBody(OfferBody, ['update'])), this.storedOffer], handler: this.update.bind(this) });
+    this.register({ method: 'delete', path: '/:offerId', middleware: [...this.auth.protect(validateOfferId), this.storedOffer], handler: this.delete.bind(this) });
   }
 
   private async index(request: Request, response: Response): Promise<void> {
-    const viewer = await this.auth.viewer(request);
+    const viewer = await this.auth.optionalUser(request);
     const query = request.query.limit;
     const limit = query === undefined ? undefined : Number(query);
     if (query !== undefined && (typeof query !== 'string' || !/^\d+$/.test(query) ||
@@ -52,7 +52,7 @@ export class OfferController extends Controller {
   }
 
   private async premium(request: Request, response: Response): Promise<void> {
-    const viewer = await this.auth.viewer(request);
+    const viewer = await this.auth.optionalUser(request);
     const city = request.query.city;
     if (typeof city !== 'string' || !Object.hasOwn(CITY_COORDINATES, city)) {
       throw new HttpError(StatusCodes.BAD_REQUEST, 'Укажите один из шести городов.');
@@ -66,7 +66,7 @@ export class OfferController extends Controller {
   }
 
   private async create(request: Request, response: Response): Promise<void> {
-    const user = await this.auth.currentUser(request);
+    const { user } = this.auth.current(request);
     const { city, publicationDate, ...fields } = request.body as OfferBody;
     const offer = await this.offers.create({
       ...fields,
@@ -78,18 +78,15 @@ export class OfferController extends Controller {
   }
 
   private async update(request: Request, response: Response): Promise<void> {
-    const user = await this.auth.optionalUser(request);
+    const { user } = this.auth.current(request);
     const offer = this.storedOffer.document(response);
-    if (user) {
-      this.checkOwner(offer, user.id);
-    }
-    const viewer = user ?? await this.auth.viewer(request);
+    this.checkOwner(offer, user.id);
     const { city, publicationDate, ...fields } = request.body as OfferBody;
-    const updated = await this.offers.update(offer._id, offer.authorId, {
+    const updated = await this.offers.update(offer._id, user._id, {
       ...fields,
       ...(city === undefined ? {} : { city: { name: city, location: CITY_COORDINATES[city] } }),
       ...(publicationDate === undefined ? {} : { publicationDate: new Date(publicationDate) }),
-    }, viewer?._id);
+    }, user._id);
 
     if (!updated) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено.');
@@ -98,12 +95,10 @@ export class OfferController extends Controller {
   }
 
   private async delete(request: Request, response: Response): Promise<void> {
-    const user = await this.auth.optionalUser(request);
+    const { user } = this.auth.current(request);
     const offer = this.storedOffer.document(response);
-    if (user) {
-      this.checkOwner(offer, user.id);
-    }
-    if (!await this.offers.delete(offer._id, offer.authorId)) {
+    this.checkOwner(offer, user.id);
+    if (!await this.offers.delete(offer._id, user._id)) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено.');
     }
     this.noContent(response);

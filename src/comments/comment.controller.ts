@@ -38,7 +38,7 @@ export class CommentController extends Controller {
     const path = '/:offerId/comments';
     const offer = new LoadDocument('offerId', offers.findStoredById.bind(offers), 'Предложение не найдено.');
     this.register({ method: 'get', path, middleware: [validateOfferId, offer], handler: this.index.bind(this) });
-    this.register({ method: 'post', path, middleware: [validateOfferId, new ValidateBody(CommentBody), offer], handler: this.create.bind(this) });
+    this.register({ method: 'post', path, middleware: [...this.auth.protect(validateOfferId, new ValidateBody(CommentBody)), offer], handler: this.create.bind(this) });
   }
 
   private async index(request: Request, response: Response): Promise<void> {
@@ -50,7 +50,7 @@ export class CommentController extends Controller {
   }
 
   private async create(request: Request, response: Response): Promise<void> {
-    const author = await this.auth.currentUser(request);
+    const { user: author } = this.auth.current(request);
     const dto = request.body as CommentBody;
     const comment = await this.comments.create({
       ...dto, authorId: author._id, offerId: new Types.ObjectId(request.params.offerId),

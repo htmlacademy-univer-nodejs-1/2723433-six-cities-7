@@ -32,7 +32,7 @@ Content-Type: application/json
 
 ### Загрузить JPEG
 # @name uploadAvatar
-POST {{baseUrl}}/users/{{login.response.body.$.user.id}}/avatar
+POST {{baseUrl}}/users/avatar
 Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: multipart/form-data; boundary=avatar
 
@@ -45,3 +45,7 @@ Content-Type: image/jpeg
 
 ### Скачать сохранённый аватар
 GET {{baseUrl}}{{uploadAvatar.response.body.$.avatarUrl}}
+
+### Завершить текущую сессию
+POST {{baseUrl}}/users/logout
+Authorization: Bearer {{login.response.body.$.token}}

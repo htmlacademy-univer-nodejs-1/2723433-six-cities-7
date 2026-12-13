@@ -4,8 +4,7 @@ info:
   version: 1.0.0
   description: >-
     REST API сервиса предложений по аренде жилья в шести городах.
-    На этапе разработки запросы без токена используют общую гостевую учётную запись
-    для авторства и избранного. С токеном используется профиль соответствующей сессии.
+    Для закрытых операций используется Bearer-токен серверной сессии.
 servers:
   - url: http://localhost:4000
     description: Локальный сервер
@@ -56,10 +55,9 @@ paths:
       operationId: createOffer
       summary: Создание предложения
       description: >-
-        Клиент передаёт дату публикации и рейтинг. Автор определяется по токену или используется гостевой профиль.
+        Клиент передаёт дату публикации и рейтинг. Автор определяется по токену.
         Счётчик комментариев и принадлежность к избранному определяются сервером.
       security:
-        - {}
         - BearerAuth: []
       requestBody:
         required: true
@@ -145,9 +143,8 @@ paths:
         - Предложения
       operationId: updateOffer
       summary: Изменение предложения
-      description: Запрос с токеном может обновить только своё предложение. На учебном этапе также допускается запрос без токена.
+      description: Только автор может обновить предложение.
       security:
-        - {}
         - BearerAuth: []
       requestBody:
         required: true
@@ -177,9 +174,8 @@ paths:
         - Предложения
       operationId: deleteOffer
       summary: Удаление предложения
-      description: Удаляет предложение вместе с комментариями и отметками избранного. С токеном удалять можно только своё предложение.
+      description: Автор может удалить своё предложение вместе с комментариями и отметками избранного.
       security:
-        - {}
         - BearerAuth: []
       responses:
         '204':
@@ -229,9 +225,8 @@ paths:
         - Комментарии
       operationId: createComment
       summary: Добавление комментария
-      description: Клиент передаёт текст и оценку. Сервер устанавливает дату и определяет автора по токену или гостевому профилю.
+      description: Клиент передаёт текст и оценку. Сервер устанавливает дату и определяет автора по токену.
       security:
-        - {}
         - BearerAuth: []
       requestBody:
         required: true
@@ -262,7 +257,6 @@ paths:
       summary: Список избранного
       description: Все избранные предложения текущего пользователя, начиная с самого нового по дате публикации.
       security:
-        - {}
         - BearerAuth: []
       responses:
         '200':
@@ -287,7 +281,6 @@ paths:
       summary: Добавление в избранное
       description: Помечает предложение как избранное для текущего пользователя. Повторный запрос сохраняет отметку.
       security:
-        - {}
         - BearerAuth: []
       responses:
         '204':
@@ -307,7 +300,6 @@ paths:
       summary: Удаление из избранного
       description: Снимает отметку избранного для текущего пользователя.
       security:
-        - {}
         - BearerAuth: []
       responses:
         '204':
@@ -326,8 +318,10 @@ paths:
         - Пользователи
       operationId: registerUser
       summary: Регистрация
-      description: Регистрация пользователя с уникальным email.
-      security: []
+      description: Анонимный клиент может зарегистрировать пользователя с уникальным email.
+      security:
+        - {}
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -346,6 +340,10 @@ paths:
                 $ref: '#/components/schemas/CurrentUser'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           description: Пользователь с этим email уже существует.
           content:
@@ -398,9 +396,8 @@ paths:
         - Пользователи
       operationId: getCurrentUser
       summary: Проверка авторизации
-      description: Возвращает профиль пользователя по токену, а без токена — гостевой профиль.
+      description: Возвращает профиль пользователя, которому принадлежит токен.
       security:
-        - {}
         - BearerAuth: []
       responses:
         '200':
@@ -413,24 +410,16 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
-  /users/{userId}/avatar:
+  /users/avatar:
     post:
       tags:
         - Пользователи
       operationId: uploadAvatar
       summary: Загрузка аватара
       description: >-
-        Сохраняет аватар пользователя и возвращает путь к изображению. Запрос с токеном
-        позволяет менять только свой аватар. На учебном этапе допускается запрос без токена.
+        Сохраняет аватар пользователя текущей сессии и возвращает путь к изображению.
       security:
-        - {}
         - BearerAuth: []
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/ObjectId'
       requestBody:
         required: true
         content:
@@ -462,8 +451,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           description: Пользователь не найден.
           content:
@@ -490,9 +477,8 @@ paths:
         - Пользователи
       operationId: logout
       summary: Выход из приложения
-      description: Завершает текущую сессию и отзывает её токен. Запрос без токена возвращает 204.
+      description: Завершает текущую сессию и отзывает её токен. Другие сессии пользователя сохраняются.
       security:
-        - {}
         - BearerAuth: []
       responses:
         '204':
@@ -675,7 +661,7 @@ components:
           type: boolean
         isFavorite:
           type: boolean
-          description: Признак избранного для текущего пользователя. Для гостей используется общий список избранного.
+          description: Признак избранного для текущего пользователя. Для запросов без токена всегда false.
         rating:
           $ref: '#/components/schemas/OfferRating'
         type:
