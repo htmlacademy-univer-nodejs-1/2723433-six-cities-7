@@ -3,6 +3,7 @@ import type { Schema } from 'convict';
 export interface Environment {
   port: string;
   dbHost: string;
+  dbUri: string;
   salt: string;
 }
 
@@ -23,6 +24,13 @@ export const configSchema: Schema<Environment> = {
     format: 'ipaddress',
     default: '',
     env: 'DB_HOST',
+  },
+  dbUri: {
+    doc: 'URI MongoDB с параметрами подключения',
+    format: String,
+    default: '',
+    env: 'DB_URI',
+    sensitive: true,
   },
   salt: {
     doc: 'Соль для хеширования',

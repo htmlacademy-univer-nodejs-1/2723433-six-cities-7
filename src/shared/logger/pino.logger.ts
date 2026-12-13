@@ -14,4 +14,12 @@ export class PinoLogger {
   public info(fields: Record<string, unknown>, message: string): void {
     this.logger.info(fields, message);
   }
+
+  public warn(fields: Record<string, unknown>, message: string): void {
+    this.logger.warn(fields, message);
+  }
+
+  public error(fields: Record<string, unknown>, message: string): void {
+    this.logger.error(fields, message);
+  }
 }

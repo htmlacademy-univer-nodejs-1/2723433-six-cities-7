@@ -348,8 +348,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '413':
+          description: Размер аватара превышает 2 МБ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '415':
-          description: Формат аватара не поддерживается.
+          description: Ожидается multipart/form-data и аватар в формате JPEG или PNG.
           content:
             application/json:
               schema:

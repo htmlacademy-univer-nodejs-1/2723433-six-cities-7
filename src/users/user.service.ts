@@ -27,6 +27,7 @@ export class UserService implements UserRepository {
   }
 
   public async create(user: CreateUserDto) {
+    await this.model.init();
     return this.model.create(await this.prepareUser(user));
   }
 

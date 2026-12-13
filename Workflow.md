@@ -60,9 +60,10 @@ npm run ts -- <Путь к модулю с ts-кодом>
 
 #### Запустить проект
 
-Скопируйте `.env-example` в `.env` и заполните `PORT`, `DB_HOST` и `SALT`. Для `DB_HOST` укажите IP-адрес, а для `SALT` сгенерируйте случайную строку.
+Скопируйте `.env-example` в `.env`. Для `DB_HOST` укажите IP-адрес, а для `SALT` сгенерируйте случайную строку. Для MongoDB из Docker Compose используйте `DB_URI` из примера. Без `DB_URI` сервер подключается к базе `six-cities` на `DB_HOST:27017` без учётных данных.
 
 ```bash
+docker compose up -d
 npm start
 ```
 

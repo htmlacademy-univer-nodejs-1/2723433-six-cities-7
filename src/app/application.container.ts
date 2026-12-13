@@ -5,14 +5,19 @@ import { CommentModel, createCommentModel } from '../comments/comment.model.js';
 import { CommentRepository, CommentService } from '../comments/comment.service.js';
 import { FavoriteModel, createFavoriteModel } from '../favorites/favorite.model.js';
 import { FavoriteService } from '../favorites/favorite.service.js';
+import { FavoriteController } from '../favorites/favorite.controller.js';
+import { OfferController } from '../offers/offer.controller.js';
 import { OfferModel, createOfferModel } from '../offers/offer.model.js';
 import { OfferRepository, OfferService } from '../offers/offer.service.js';
 import { SessionModel, createSessionModel } from '../sessions/session.model.js';
 import { SessionService } from '../sessions/session.service.js';
 import { Config } from '../shared/config/config.js';
 import { MongoConnection, MongoDatabase } from '../shared/database/mongo-database.js';
+import { ExceptionFilter } from '../shared/http/exception-filter.js';
+import { SessionAuth } from '../shared/http/session-auth.js';
 import { PrettyLogs, PinoLogger } from '../shared/logger/pino.logger.js';
 import { UserModel, createUserModel } from '../users/user.model.js';
+import { UserController } from '../users/user.controller.js';
 import { UserRepository, UserService } from '../users/user.service.js';
 import { Application } from './application.js';
 
@@ -39,6 +44,11 @@ export function createApplicationContainer(pretty: boolean): Container {
   container.bind<CommentRepository>(CommentRepository).to(CommentService);
   container.bind(FavoriteService).toSelf();
   container.bind(SessionService).toSelf();
+  container.bind(SessionAuth).toSelf();
+  container.bind(ExceptionFilter).toSelf();
+  container.bind(OfferController).toSelf();
+  container.bind(FavoriteController).toSelf();
+  container.bind(UserController).toSelf();
   container.bind(ImportCommand).toSelf();
 
   return container;
