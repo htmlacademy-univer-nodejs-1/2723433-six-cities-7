@@ -1,0 +1,838 @@
+openapi: 3.0.3
+info:
+  title: Шесть городов
+  version: 1.0.0
+  description: REST API сервиса предложений по аренде жилья в шести городах.
+servers:
+  - url: http://localhost:4000
+    description: Локальный сервер
+tags:
+  - name: Предложения
+  - name: Комментарии
+  - name: Избранное
+  - name: Пользователи
+paths:
+  /offers:
+    get:
+      tags:
+        - Предложения
+      operationId: listOffers
+      summary: Список предложений
+      description: >-
+        Предложения отсортированы по дате публикации от новых к старым. Без параметра limit возвращается
+        до 60 записей.
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          description: Максимальное число предложений в ответе.
+          schema:
+            type: integer
+            minimum: 1
+            default: 60
+      responses:
+        '200':
+          description: Краткие данные предложений.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OfferSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Предложения
+      operationId: createOffer
+      summary: Создание предложения
+      description: >-
+        Клиент передаёт дату публикации и рейтинг. Автор определяется по токену.
+        Счётчик комментариев и принадлежность к избранному определяются сервером.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOffer'
+      responses:
+        '201':
+          description: Предложение создано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /offers/premium:
+    get:
+      tags:
+        - Предложения
+      operationId: listPremiumOffers
+      summary: Премиальные предложения города
+      description: До трёх премиальных предложений указанного города, сначала самые новые.
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - name: city
+          in: query
+          required: true
+          description: Город, в котором искать предложения.
+          schema:
+            $ref: '#/components/schemas/CityName'
+      responses:
+        '200':
+          description: Краткие данные премиальных предложений.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OfferSummary'
+                maxItems: 3
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /offers/{offerId}:
+    parameters:
+      - $ref: '#/components/parameters/OfferId'
+    get:
+      tags:
+        - Предложения
+      operationId: getOffer
+      summary: Подробности предложения
+      description: Возвращает полные сведения о предложении и публичные данные автора.
+      security:
+        - {}
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Детальная карточка предложения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/OfferNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+        - Предложения
+      operationId: updateOffer
+      summary: Изменение предложения
+      description: Автор может обновить одно или несколько полей своего предложения.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOffer'
+      responses:
+        '200':
+          description: Обновлённое предложение.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/OfferNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Предложения
+      operationId: deleteOffer
+      summary: Удаление предложения
+      description: Автор может удалить своё предложение вместе с комментариями и отметками избранного.
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Предложение удалено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/OfferNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /offers/{offerId}/comments:
+    parameters:
+      - $ref: '#/components/parameters/OfferId'
+    get:
+      tags:
+        - Комментарии
+      operationId: listComments
+      summary: Комментарии к предложению
+      description: До 50 последних комментариев, начиная с самого нового.
+      security:
+        - {}
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Комментарии к предложению.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+                maxItems: 50
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/OfferNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Комментарии
+      operationId: createComment
+      summary: Добавление комментария
+      description: Пользователь передаёт текст и оценку. Автор и дата определяются сервером.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateComment'
+      responses:
+        '201':
+          description: Комментарий создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/OfferNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /favorites:
+    get:
+      tags:
+        - Избранное
+      operationId: listFavorites
+      summary: Список избранного
+      description: Все избранные предложения текущего пользователя, начиная с самого нового по дате публикации.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Список избранного.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OfferSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /favorites/{offerId}:
+    parameters:
+      - $ref: '#/components/parameters/OfferId'
+    put:
+      tags:
+        - Избранное
+      operationId: addFavorite
+      summary: Добавление в избранное
+      description: Помечает предложение как избранное для текущего пользователя. Повторный запрос сохраняет отметку.
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Предложение в избранном.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/OfferNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Избранное
+      operationId: removeFavorite
+      summary: Удаление из избранного
+      description: Снимает отметку избранного для текущего пользователя.
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Предложения больше нет в избранном.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/OfferNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/register:
+    post:
+      tags:
+        - Пользователи
+      operationId: registerUser
+      summary: Регистрация
+      description: Гость может зарегистрироваться с уникальным email.
+      security:
+        - {}
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterUser'
+            encoding:
+              avatar:
+                contentType: image/jpeg, image/png
+      responses:
+        '201':
+          description: Пользователь зарегистрирован.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Пользователь с этим email уже существует.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Формат аватара не поддерживается.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/login:
+    post:
+      tags:
+        - Пользователи
+      operationId: login
+      summary: Вход в приложение
+      description: Проверяет email и пароль, возвращает токен доступа и данные пользователя.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '200':
+          description: Пользователь вошёл.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags:
+        - Пользователи
+      operationId: getCurrentUser
+      summary: Проверка авторизации
+      description: Возвращает профиль пользователя, которому принадлежит токен.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Текущий пользователь.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/logout:
+    post:
+      tags:
+        - Пользователи
+      operationId: logout
+      summary: Выход из приложения
+      description: Завершает текущую сессию и отзывает её токен.
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Сессия завершена.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Токен серверной сессии, полученный при входе. Передаётся в заголовке Authorization.
+  parameters:
+    OfferId:
+      name: offerId
+      in: path
+      required: true
+      description: Идентификатор предложения.
+      schema:
+        $ref: '#/components/schemas/ObjectId'
+  responses:
+    BadRequest:
+      description: Некорректные параметры или тело запроса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Не удалось подтвердить учётные данные или токен.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: У пользователя нет права на эту операцию.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    OfferNotFound:
+      description: Предложение не найдено.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Внутренняя ошибка сервера.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    ObjectId:
+      type: string
+      pattern: ^[a-fA-F0-9]{24}$
+      example: 507f1f77bcf86cd799439011
+    CityName:
+      type: string
+      enum:
+        - Paris
+        - Cologne
+        - Brussels
+        - Amsterdam
+        - Hamburg
+        - Dusseldorf
+    Location:
+      type: object
+      required:
+        - latitude
+        - longitude
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    City:
+      type: object
+      description: |
+        Координаты центра города (широта, долгота).
+        Paris (48.85661, 2.351499), Cologne (50.938361, 6.959974),
+        Brussels (50.846557, 4.351697), Amsterdam (52.370216, 4.895168),
+        Hamburg (53.550341, 10.000654), Dusseldorf (51.225402, 6.776314).
+      required:
+        - name
+        - location
+      properties:
+        name:
+          $ref: '#/components/schemas/CityName'
+        location:
+          $ref: '#/components/schemas/Location'
+    OfferType:
+      type: string
+      enum:
+        - apartment
+        - house
+        - room
+        - hotel
+    Amenity:
+      type: string
+      enum:
+        - Breakfast
+        - Air conditioning
+        - Laptop friendly workspace
+        - Baby seat
+        - Washer
+        - Towels
+        - Fridge
+    UserType:
+      type: string
+      enum:
+        - regular
+        - pro
+    UserName:
+      type: string
+      minLength: 1
+      maxLength: 15
+    CreateOffer:
+      allOf:
+        - $ref: '#/components/schemas/OfferWriteFields'
+        - type: object
+          required:
+            - title
+            - description
+            - publicationDate
+            - city
+            - previewImage
+            - images
+            - isPremium
+            - rating
+            - type
+            - rooms
+            - guests
+            - price
+            - amenities
+            - location
+    UpdateOffer:
+      allOf:
+        - $ref: '#/components/schemas/OfferWriteFields'
+        - type: object
+          minProperties: 1
+    OfferSummary:
+      type: object
+      required:
+        - id
+        - title
+        - publicationDate
+        - city
+        - previewImage
+        - isPremium
+        - isFavorite
+        - rating
+        - type
+        - price
+        - commentsCount
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        title:
+          type: string
+          minLength: 10
+          maxLength: 100
+        publicationDate:
+          type: string
+          format: date-time
+        city:
+          $ref: '#/components/schemas/City'
+        previewImage:
+          type: string
+          description: Путь или URL изображения.
+        isPremium:
+          type: boolean
+        isFavorite:
+          type: boolean
+          description: Признак избранного для текущего пользователя. Для гостя всегда false.
+        rating:
+          $ref: '#/components/schemas/OfferRating'
+        type:
+          $ref: '#/components/schemas/OfferType'
+        price:
+          type: integer
+          minimum: 100
+          maximum: 100000
+        commentsCount:
+          type: integer
+          minimum: 0
+    OfferDetails:
+      allOf:
+        - $ref: '#/components/schemas/OfferSummary'
+        - type: object
+          required:
+            - description
+            - images
+            - rooms
+            - guests
+            - amenities
+            - location
+            - author
+          properties:
+            description:
+              type: string
+              minLength: 20
+              maxLength: 1024
+            images:
+              type: array
+              items:
+                type: string
+                description: Путь или URL изображения.
+              maxItems: 6
+              minItems: 6
+            rooms:
+              type: integer
+              minimum: 1
+              maximum: 8
+            guests:
+              type: integer
+              minimum: 1
+              maximum: 10
+            amenities:
+              type: array
+              items:
+                $ref: '#/components/schemas/Amenity'
+              minItems: 1
+              uniqueItems: true
+            location:
+              $ref: '#/components/schemas/Location'
+            author:
+              $ref: '#/components/schemas/PublicUser'
+    PublicUser:
+      type: object
+      required:
+        - id
+        - name
+        - avatarUrl
+        - type
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        name:
+          $ref: '#/components/schemas/UserName'
+        avatarUrl:
+          type: string
+          description: Ссылка на аватар пользователя или на изображение по умолчанию.
+        type:
+          $ref: '#/components/schemas/UserType'
+    CurrentUser:
+      allOf:
+        - $ref: '#/components/schemas/PublicUser'
+        - type: object
+          required:
+            - email
+          properties:
+            email:
+              type: string
+              format: email
+    RegisterUser:
+      type: object
+      required:
+        - name
+        - email
+        - password
+        - type
+      properties:
+        name:
+          $ref: '#/components/schemas/UserName'
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+          maxLength: 12
+          format: password
+          writeOnly: true
+        type:
+          $ref: '#/components/schemas/UserType'
+        avatar:
+          type: string
+          format: binary
+          description: Необязательное изображение JPEG или PNG. Если его нет, используется аватар по умолчанию.
+      additionalProperties: false
+    Login:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+          maxLength: 12
+          format: password
+          writeOnly: true
+      additionalProperties: false
+    Session:
+      type: object
+      required:
+        - token
+        - user
+      properties:
+        token:
+          type: string
+          description: Токен для заголовка Authorization.
+        user:
+          $ref: '#/components/schemas/CurrentUser'
+    CreateComment:
+      type: object
+      required:
+        - text
+        - rating
+      additionalProperties: false
+      properties:
+        text:
+          $ref: '#/components/schemas/CommentText'
+        rating:
+          $ref: '#/components/schemas/CommentRating'
+    Comment:
+      allOf:
+        - type: object
+          required:
+            - text
+            - rating
+          properties:
+            text:
+              $ref: '#/components/schemas/CommentText'
+            rating:
+              $ref: '#/components/schemas/CommentRating'
+        - type: object
+          required:
+            - id
+            - offerId
+            - publicationDate
+            - author
+          properties:
+            id:
+              $ref: '#/components/schemas/ObjectId'
+            offerId:
+              $ref: '#/components/schemas/ObjectId'
+            publicationDate:
+              type: string
+              format: date-time
+            author:
+              $ref: '#/components/schemas/PublicUser'
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: Предложение не найдено.
+    OfferWriteFields:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 10
+          maxLength: 100
+        description:
+          type: string
+          minLength: 20
+          maxLength: 1024
+        publicationDate:
+          type: string
+          format: date-time
+        city:
+          $ref: '#/components/schemas/CityName'
+        previewImage:
+          type: string
+          description: Путь или URL изображения.
+        images:
+          type: array
+          items:
+            type: string
+            description: Путь или URL изображения.
+          maxItems: 6
+          minItems: 6
+        isPremium:
+          type: boolean
+        rating:
+          $ref: '#/components/schemas/OfferRating'
+        type:
+          $ref: '#/components/schemas/OfferType'
+        rooms:
+          type: integer
+          minimum: 1
+          maximum: 8
+        guests:
+          type: integer
+          minimum: 1
+          maximum: 10
+        price:
+          type: integer
+          minimum: 100
+          maximum: 100000
+        amenities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Amenity'
+          minItems: 1
+          uniqueItems: true
+        location:
+          $ref: '#/components/schemas/Location'
+    OfferRating:
+      type: number
+      minimum: 1
+      maximum: 5
+      multipleOf: 0.1
+      description: Рейтинг от 1 до 5 с точностью до одного знака после запятой.
+    CommentText:
+      type: string
+      minLength: 5
+      maxLength: 1024
+    CommentRating:
+      type: integer
+      minimum: 1
+      maximum: 5
