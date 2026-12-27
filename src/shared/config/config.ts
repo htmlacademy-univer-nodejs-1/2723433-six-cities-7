@@ -21,17 +21,8 @@ export class Config {
     return Number(this.settings.get('port'));
   }
 
-  public get dbHost(): string {
-    return this.settings.get('dbHost');
-  }
-
   public get dbUri(): string {
-    const host = this.dbHost.includes(':') ? `[${this.dbHost}]` : this.dbHost;
-    return this.settings.get('dbUri') || `mongodb://${host}:27017/six-cities`;
-  }
-
-  public get salt(): string {
-    return this.settings.get('salt');
+    return this.settings.get('dbUri');
   }
 
   public get avatarDirectory(): string {

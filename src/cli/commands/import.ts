@@ -1,6 +1,10 @@
 import type { ReadStream } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
+import { plainToInstance } from 'class-transformer';
+import { isISO8601, validateSync } from 'class-validator';
+import { OfferBody } from '../../offers/offer.request.js';
+import { RegisterBody } from '../../users/user.request.js';
 import chalk from 'chalk';
 import { inject, injectable } from 'inversify';
 import { CITY_COORDINATES } from '../../const.js';
@@ -31,7 +35,7 @@ const parseBoolean = (value: string): boolean => {
 const parseNumber = (value: string): number => {
   const result = Number(value);
 
-  if (!Number.isFinite(result)) {
+  if (!value.trim() || !Number.isFinite(result)) {
     throw new Error(`Некорректное числовое значение: ${value}`);
   }
 
@@ -85,7 +89,7 @@ const parseOffer = (line: string): MockOffer => {
 
   const date = new Date(publicationDate);
 
-  if (Number.isNaN(date.getTime())) {
+  if (!isISO8601(publicationDate, { strict: true }) || Number.isNaN(date.getTime())) {
     throw new Error('Некорректная дата');
   }
 
@@ -154,6 +158,15 @@ export class ImportCommand {
         }
 
         const { author, ...offer } = parseOffer(line);
+        const errors = [
+          ...validateSync(plainToInstance(RegisterBody, author)),
+          ...validateSync(plainToInstance(OfferBody, {
+            ...offer, city: offer.city.name, publicationDate: offer.publicationDate.toISOString(),
+          }), { groups: ['create'] }),
+        ];
+        if (errors.length) {
+          throw new Error(`Некорректные поля: ${errors.map(({ property }) => property).join(', ')}`);
+        }
         const user = await this.users.findOrCreate(author);
         await this.offers.create({ ...offer, authorId: user._id });
         importedCount += 1;

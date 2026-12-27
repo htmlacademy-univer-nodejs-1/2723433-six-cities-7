@@ -643,6 +643,8 @@ components:
         - price
         - commentsCount
       properties:
+        location:
+          $ref: '#/components/schemas/Location'
         id:
           $ref: '#/components/schemas/ObjectId'
         title:

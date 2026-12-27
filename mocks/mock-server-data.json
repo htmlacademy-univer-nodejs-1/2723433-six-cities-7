@@ -24,20 +24,20 @@
       "Dusseldorf"
     ],
     "previewImages": [
-      "https://example.com/img/preview1.jpg",
-      "https://example.com/img/preview2.jpg",
-      "https://example.com/img/preview3.jpg",
-      "https://example.com/img/preview4.jpg"
+      "/img/apartment-01.jpg",
+      "/img/apartment-02.jpg",
+      "/img/apartment-03.jpg",
+      "/img/room.jpg"
     ],
     "images": [
-      "https://example.com/img/1.jpg",
-      "https://example.com/img/2.jpg",
-      "https://example.com/img/3.jpg",
-      "https://example.com/img/4.jpg",
-      "https://example.com/img/5.jpg",
-      "https://example.com/img/6.jpg",
-      "https://example.com/img/7.jpg",
-      "https://example.com/img/8.jpg"
+      "/img/studio-01.jpg",
+      "/img/amsterdam.jpg",
+      "/img/apartment-01.jpg",
+      "/img/apartment-02.jpg",
+      "/img/apartment-03.jpg",
+      "/img/room.jpg",
+      "/img/studio-01.jpg",
+      "/img/amsterdam.jpg"
     ],
     "types": [
       "apartment",
@@ -58,31 +58,31 @@
       {
         "name": "Alice",
         "email": "alice@example.com",
-        "avatarUrl": "https://example.com/avatar1.jpg",
+        "avatarUrl": "/img/avatar-max.jpg",
         "type": "pro"
       },
       {
         "name": "Martin",
         "email": "martin@example.com",
-        "avatarUrl": "https://example.com/avatar2.jpg",
+        "avatarUrl": "/img/avatar-max.jpg",
         "type": "regular"
       },
       {
         "name": "Sophie",
         "email": "sophie@example.com",
-        "avatarUrl": "https://example.com/avatar3.jpg",
+        "avatarUrl": "/img/avatar-max.jpg",
         "type": "pro"
       },
       {
         "name": "Oliver",
         "email": "oliver@example.com",
-        "avatarUrl": "https://example.com/avatar4.jpg",
+        "avatarUrl": "/img/avatar-max.jpg",
         "type": "regular"
       },
       {
         "name": "Emma",
         "email": "emma@example.com",
-        "avatarUrl": "https://example.com/avatar5.jpg",
+        "avatarUrl": "/img/avatar-max.jpg",
         "type": "pro"
       }
     ]

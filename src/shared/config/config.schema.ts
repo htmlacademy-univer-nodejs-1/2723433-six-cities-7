@@ -2,10 +2,8 @@ import type { Schema } from 'convict';
 
 export interface Environment {
   port: string;
-  dbHost: string;
   dbUri: string;
   uploadDirectory: string;
-  salt: string;
 }
 
 export const configSchema: Schema<Environment> = {
@@ -20,15 +18,13 @@ export const configSchema: Schema<Environment> = {
     default: '',
     env: 'PORT',
   },
-  dbHost: {
-    doc: 'IP-адрес сервера базы данных',
-    format: 'ipaddress',
-    default: '',
-    env: 'DB_HOST',
-  },
   dbUri: {
     doc: 'URI MongoDB с параметрами подключения',
-    format: String,
+    format: (value: string) => {
+      if (!/^mongodb(?:\+srv)?:\/\/[^\s/]+/.test(value)) {
+        throw new Error('Укажите DB_URI для подключения к MongoDB');
+      }
+    },
     default: '',
     env: 'DB_URI',
     sensitive: true,
@@ -40,18 +36,7 @@ export const configSchema: Schema<Environment> = {
         throw new Error('UPLOAD_DIRECTORY должен быть непустым путём');
       }
     },
-    default: 'uploads',
-    env: 'UPLOAD_DIRECTORY',
-  },
-  salt: {
-    doc: 'Соль для хеширования',
-    format: (value: string) => {
-      if (!value.trim()) {
-        throw new Error('SALT должен быть непустой строкой');
-      }
-    },
     default: '',
-    env: 'SALT',
-    sensitive: true,
+    env: 'UPLOAD_DIRECTORY',
   },
 };

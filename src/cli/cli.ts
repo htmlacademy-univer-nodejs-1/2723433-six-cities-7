@@ -4,6 +4,7 @@ import 'reflect-metadata';
 import chalk from 'chalk';
 
 import { createApplicationContainer } from '../app/application.container.js';
+import { Config } from '../shared/config/config.js';
 import { printHelp } from './commands/help.js';
 import { printVersion } from './commands/version.js';
 import { ImportCommand } from './commands/import.js';
@@ -24,14 +25,14 @@ const run = async (): Promise<void> => {
         break;
 
       case '--import': {
-        const [filePath, uri] = args;
+        const [filePath] = args;
 
-        if (!filePath || !uri || args.length !== 2) {
-          throw new Error('Использование: --import <path> <mongodb-uri>');
+        if (!filePath || args.length !== 1) {
+          throw new Error('Использование: --import <path>');
         }
 
         const container = createApplicationContainer(false);
-        await container.get(ImportCommand).execute(filePath, uri);
+        await container.get(ImportCommand).execute(filePath, container.get(Config).dbUri);
         break;
       }
 

@@ -9,6 +9,7 @@ class OfferSummaryResponse {
   @Expose() public id!: string;
   @Expose() public title!: string;
   @Expose() public publicationDate!: Date;
+  @Expose() public location!: Location;
   @Expose() public city!: City;
   @Expose() public previewImage!: string;
   @Expose() public isPremium!: boolean;
@@ -25,7 +26,6 @@ class OfferDetailsResponse extends OfferSummaryResponse {
   @Expose() public rooms!: number;
   @Expose() public guests!: number;
   @Expose() public amenities!: Amenity[];
-  @Expose() public location!: Location;
   @Expose() public author!: PublicUserResponse;
 }
 
