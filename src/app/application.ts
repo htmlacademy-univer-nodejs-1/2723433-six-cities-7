@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
+import cors from 'cors';
 import express from 'express';
 import { CommentController } from '../comments/comment.controller.js';
 import { StatusCodes } from 'http-status-codes';
@@ -69,6 +70,7 @@ export class Application {
 
   private registerMiddleware(): void {
     this.express.disable('x-powered-by');
+    this.express.use(cors());
     this.express.use(express.json());
     this.express.use('/img', express.static(resolve('markup', 'img')));
     this.express.use('/avatars', express.static(this.config.avatarDirectory, {

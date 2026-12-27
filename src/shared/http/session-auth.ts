@@ -12,20 +12,25 @@ export class SessionAuth {
 
   constructor(@inject(SessionService) private readonly sessions: SessionService) {}
 
-  public protect(...validation: Middleware[]): Middleware[] {
+  public protect(...middleware: Middleware[]): Middleware[] {
     return [
-      { execute: (request, _response, next) => {
-        this.readToken(request);
-        next();
-      } },
-      ...validation,
       { execute: async (request, _response, next) => {
         const token = this.readToken(request);
         const user = await this.findUser(token);
         this.authorized.set(request, { token, user });
         next();
       } },
+      ...middleware,
     ];
+  }
+
+  public guestOnly(): Middleware {
+    return { execute: async (request, _response, next) => {
+      if (await this.optionalUser(request)) {
+        throw new HttpError(StatusCodes.FORBIDDEN, 'Регистрация доступна только анонимным клиентам.');
+      }
+      next();
+    } };
   }
 
   public current(request: Request): { token: string; user: UserDocument } {

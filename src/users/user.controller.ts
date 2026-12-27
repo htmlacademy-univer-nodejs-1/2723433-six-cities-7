@@ -20,7 +20,12 @@ export class UserController extends Controller {
     @inject(AvatarUpload) private readonly avatars: AvatarUpload,
   ) {
     super('/users');
-    this.register({ method: 'post', path: '/register', middleware: [this.avatars.middleware(false), new ValidateBody(RegisterBody)], handler: this.create.bind(this) });
+    this.register({
+      method: 'post',
+      path: '/register',
+      middleware: [this.auth.guestOnly(), this.avatars.middleware(false), new ValidateBody(RegisterBody)],
+      handler: this.create.bind(this),
+    });
     this.register({ method: 'post', path: '/login', middleware: [new ValidateBody(LoginBody)], handler: this.login.bind(this) });
     this.register({ method: 'get', path: '/login', middleware: this.auth.protect(), handler: this.show.bind(this) });
     this.register({ method: 'post', path: '/logout', middleware: this.auth.protect(), handler: this.logout.bind(this) });
@@ -33,10 +38,6 @@ export class UserController extends Controller {
   }
 
   private async create(request: Request, response: Response): Promise<void> {
-    if (await this.auth.optionalUser(request)) {
-      throw new HttpError(StatusCodes.FORBIDDEN, 'Регистрация доступна только анонимным клиентам.');
-    }
-
     const { name, email, password, type } = request.body as RegisterBody;
     if (email.toLowerCase() === GUEST_EMAIL || await this.users.findByEmail(email)) {
       throw new HttpError(StatusCodes.CONFLICT, 'Пользователь с таким email уже существует.');
